@@ -9,9 +9,15 @@ import { Rocket, Trophy } from 'lucide-react';
 import type { Match } from '@/components/tournament/matchup-card';
 
 const initialMatches: Match[] = [
-  { id: 1, round: 1, players: [null, null], scores: [], winner: null },
-  { id: 2, round: 1, players: [null, null], scores: [], winner: null },
-  { id: 3, round: 2, players: [null, null], scores: [], winner: null },
+  // Upper Bracket
+  { id: 1, round: 1, bracket: 'upper', players: [null, null], scores: [], winner: null, name: "Upper Semi-Final 1" },
+  { id: 2, round: 1, bracket: 'upper', players: [null, null], scores: [], winner: null, name: "Upper Semi-Final 2" },
+  { id: 5, round: 2, bracket: 'upper', players: [null, null], scores: [], winner: null, name: "Upper Final" },
+  // Lower Bracket
+  { id: 3, round: 1, bracket: 'lower', players: [null, null], scores: [], winner: null, name: "Lower Round 1" },
+  { id: 4, round: 2, bracket: 'lower', players: [null, null], scores: [], winner: null, name: "Lower Final" },
+  // Grand Final
+  { id: 6, round: 3, bracket: 'grand', players: [null, null], scores: [], winner: null, name: "Grand Final" },
 ];
 
 export default function Home() {
@@ -28,19 +34,25 @@ export default function Home() {
     const playerList = Object.values(playerNames);
     const shuffled = [...playerList].sort(() => 0.5 - Math.random());
 
-    setMatches([
-      { id: 1, round: 1, players: [shuffled[0], shuffled[1]], scores: [], winner: null },
-      { id: 2, round: 1, players: [shuffled[2], shuffled[3]], scores: [], winner: null },
-      { id: 3, round: 2, players: [null, null], scores: [], winner: null },
-    ]);
+    const newMatches: Match[] = [
+      { id: 1, round: 1, bracket: 'upper', players: [shuffled[0], shuffled[1]], scores: [], winner: null, name: "Upper Semi-Final 1" },
+      { id: 2, round: 1, bracket: 'upper', players: [shuffled[2], shuffled[3]], scores: [], winner: null, name: "Upper Semi-Final 2" },
+      { id: 3, round: 1, bracket: 'lower', players: [null, null], scores: [], winner: null, name: "Lower Round 1" },
+      { id: 4, round: 2, bracket: 'lower', players: [null, null], scores: [], winner: null, name: "Lower Final" },
+      { id: 5, round: 2, bracket: 'upper', players: [null, null], scores: [], winner: null, name: "Upper Final" },
+      { id: 6, round: 3, bracket: 'grand', players: [null, null], scores: [], winner: null, name: "Grand Final" },
+    ];
+
+    setMatches(newMatches);
     setTournamentWinner(null);
     setTournamentStarted(true);
   };
 
   const handleUpdateScore = (matchId: number, score1: number, score2: number) => {
     setMatches((currentMatches) => {
-      const newMatches = currentMatches.map((m) => ({ ...m, players: [...m.players] as [string | null, string | null], scores: [...m.scores] as [number, number] | [] }));
-      const matchIndex = newMatches.findIndex((m) => m.id === matchId);
+      const newMatches = JSON.parse(JSON.stringify(currentMatches));
+      
+      const matchIndex = newMatches.findIndex((m: Match) => m.id === matchId);
       if (matchIndex === -1) return currentMatches;
 
       const currentMatch = newMatches[matchIndex];
@@ -55,18 +67,72 @@ export default function Home() {
           return currentMatches;
         }
         currentMatch.winner = score1 > score2 ? player1 : player2;
+        const loser = score1 < score2 ? player1 : player2;
+        
+        // --- Logic for Double Elimination ---
+
+        // After WB Round 1 (Matches 1 & 2)
+        if (currentMatch.id === 1 || currentMatch.id === 2) {
+          const m1 = newMatches.find((m: Match) => m.id === 1);
+          const m2 = newMatches.find((m: Match) => m.id === 2);
+
+          // Populate WB Final (Match 5)
+          const m5 = newMatches.find((m: Match) => m.id === 5);
+          if (m5) {
+            m5.players = [m1?.winner || null, m2?.winner || null];
+          }
+
+          // Populate LB Round 1 (Match 3)
+          const m3 = newMatches.find((m: Match) => m.id === 3);
+          if (m3) {
+            const m1Loser = m1?.winner ? (m1.players.find(p => p !== m1.winner) || null) : null;
+            const m2Loser = m2?.winner ? (m2.players.find(p => p !== m2.winner) || null) : null;
+            m3.players = [m1Loser, m2Loser];
+          }
+        }
+
+        // After LB Round 1 (Match 3)
+        if (currentMatch.id === 3) {
+          const m5 = newMatches.find((m: Match) => m.id === 5);
+          const m5Loser = m5?.winner ? (m5.players.find(p => p !== m5.winner) || null) : null;
+          const m4 = newMatches.find((m: Match) => m.id === 4);
+          if (m4) {
+            m4.players = [currentMatch.winner, m5Loser];
+          }
+        }
+        
+        // After WB Final (Match 5)
+        if (currentMatch.id === 5) {
+          const m3 = newMatches.find((m: Match) => m.id === 3);
+          const m3Winner = m3?.winner || null;
+          const m4 = newMatches.find((m: Match) => m.id === 4);
+          if (m4) {
+            m4.players = [m3Winner, loser];
+          }
+
+          // Populate Grand Final (Match 6) if LB final is already decided
+          const m4Winner = newMatches.find((m: Match) => m.id === 4)?.winner;
+          const m6 = newMatches.find((m: Match) => m.id === 6);
+          if (m6) {
+             m6.players = [currentMatch.winner, m4Winner || null];
+          }
+        }
+
+        // After LB Final (Match 4)
+        if (currentMatch.id === 4) {
+          const m5Winner = newMatches.find((m: Match) => m.id === 5)?.winner;
+          const m6 = newMatches.find((m: Match) => m.id === 6);
+          if (m6) {
+            m6.players = [m5Winner || null, currentMatch.winner];
+          }
+        }
+
+        // After Grand Final (Match 6)
+        if (currentMatch.id === 6) {
+          setTournamentWinner(currentMatch.winner);
+        }
       }
 
-      if (currentMatch.round === 1) {
-        const finalMatch = newMatches.find((m) => m.id === 3);
-        if (finalMatch) {
-          const semi1Winner = newMatches[0].winner;
-          const semi2Winner = newMatches[1].winner;
-          finalMatch.players = [semi1Winner, semi2Winner];
-        }
-      } else if (currentMatch.round === 2) {
-        setTournamentWinner(currentMatch.winner);
-      }
       return newMatches;
     });
   };
@@ -103,7 +169,7 @@ export default function Home() {
               Welcome to the eFootball Arena!
             </h2>
             <p className="text-muted-foreground mb-8">
-              Ready to find out who's the best? Enter the names of the four competitors below to generate your tournament bracket.
+              Ready to find out who's the best? Enter the names of the four competitors below to generate your double-elimination tournament bracket.
             </p>
             <PlayerInputForm onStartTournament={handleStartTournament} />
           </div>

@@ -18,6 +18,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  CardDescription
 } from '@/components/ui/card';
 import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -26,9 +27,11 @@ import { useToast } from '@/hooks/use-toast';
 export interface Match {
   id: number;
   round: number;
+  bracket: 'upper' | 'lower' | 'grand';
   players: [string | null, string | null];
   scores: [number, number] | [];
   winner: string | null;
+  name: string;
 }
 
 interface MatchupCardProps {
@@ -47,6 +50,10 @@ export function MatchupCard({ match, onUpdateScore }: MatchupCardProps) {
   const { toast } = useToast();
   const form = useForm<ScoreFormValues>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+      score1: match.scores[0] ?? undefined,
+      score2: match.scores[1] ?? undefined,
+    }
   });
 
   const [player1, player2] = match.players;
@@ -63,7 +70,6 @@ export function MatchupCard({ match, onUpdateScore }: MatchupCardProps) {
       return;
     }
     onUpdateScore(match.id, data.score1, data.score2);
-    form.reset();
   };
   
   const PlayerDisplay = ({ name, score, isWinner }: { name: string | null; score?: number; isWinner: boolean }) => (
@@ -71,22 +77,24 @@ export function MatchupCard({ match, onUpdateScore }: MatchupCardProps) {
       className={cn(
         'flex items-center justify-between p-3 rounded-md transition-all duration-300',
         isMatchFinished
-          ? (isWinner ? 'bg-accent text-accent-foreground shadow-lg' : 'bg-muted/50')
+          ? (isWinner ? 'bg-accent text-accent-foreground shadow-lg' : 'bg-muted/50 opacity-60')
           : 'bg-secondary',
+        !name && 'bg-muted/30'
       )}
     >
-      <span className="font-bold">{name || 'TBD'}</span>
+      <span className={cn("font-bold", !name && "text-muted-foreground")}>{name || 'TBD'}</span>
       {isWinner && <Trophy className="w-5 h-5 text-amber-300" />}
       {isMatchFinished && score !== undefined && <span className="font-black text-2xl">{score}</span>}
     </div>
   );
 
   return (
-    <Card className={cn('w-full mx-auto transition-shadow duration-300', isMatchFinished ? 'shadow-md' : 'shadow-lg hover:shadow-xl')}>
-      <CardHeader>
-        <CardTitle className="text-center text-lg text-primary">
-          Match {match.id}
+    <Card className={cn('w-full mx-auto transition-shadow duration-300', isMatchFinished ? 'shadow-md bg-card/70' : 'shadow-lg hover:shadow-xl', match.bracket === 'grand' && 'border-accent border-2')}>
+      <CardHeader className="text-center pb-2">
+        <CardTitle className={cn("text-lg", match.bracket === 'grand' ? 'text-accent font-black' : 'text-primary')}>
+          {match.name}
         </CardTitle>
+        <CardDescription>Match {match.id}</CardDescription>
       </CardHeader>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
@@ -105,7 +113,7 @@ export function MatchupCard({ match, onUpdateScore }: MatchupCardProps) {
                   render={({ field }) => (
                     <FormItem>
                       <FormControl>
-                        <Input type="number" placeholder={`${player1} score`} {...field} />
+                        <Input type="number" placeholder={`${player1} score`} {...field} disabled={!isMatchSet} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -117,7 +125,7 @@ export function MatchupCard({ match, onUpdateScore }: MatchupCardProps) {
                   render={({ field }) => (
                     <FormItem>
                       <FormControl>
-                        <Input type="number" placeholder={`${player2} score`} {...field} />
+                        <Input type="number" placeholder={`${player2} score`} {...field} disabled={!isMatchSet} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
