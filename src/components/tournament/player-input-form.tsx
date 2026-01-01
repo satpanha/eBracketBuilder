@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Futbol, Users } from 'lucide-react';
+import { Goal, Users } from 'lucide-react';
 
 const formSchema = z.object({
   player1: z.string().min(1, 'Player 1 name is required'),
@@ -106,7 +106,7 @@ export function PlayerInputForm({ onStartTournament }: PlayerInputFormProps) {
               />
             </div>
             <Button type="submit" className="w-full" size="lg">
-              <Futbol className="mr-2 h-5 w-5" />
+              <Goal className="mr-2 h-5 w-5" />
               Generate Bracket
             </Button>
           </form>
